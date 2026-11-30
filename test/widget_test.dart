@@ -14,7 +14,9 @@ import 'package:http/testing.dart';
 import 'package:chruch_coir/core/services/api_service.dart';
 import 'package:chruch_coir/screens/feedback/feedback_screen.dart';
 import 'package:chruch_coir/screens/home/home_screen.dart';
+import 'package:chruch_coir/screens/home/our_churches_screen.dart';
 import 'package:chruch_coir/screens/home/widgets/song_card.dart';
+import 'package:chruch_coir/models/about_us.dart';
 import 'package:chruch_coir/screens/settings/settings_screen.dart';
 import 'package:chruch_coir/widgets/app_loader.dart';
 import 'package:chruch_coir/widgets/skeleton_loaders.dart';
@@ -282,11 +284,54 @@ void main() {
     await tester.pump();
     expect(prayerNavCount, 1);
 
-    // Tapping a church branch opens its details bottom sheet
+    // Tapping a church branch opens its details bottom sheet with Overview & number only
     await tester.tap(find.text('demo  name'));
     await tester.pumpAndSettle();
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Address'), findsNothing);
+    expect(find.text('Contact Number'), findsNothing);
+    expect(find.byIcon(Icons.location_on_outlined), findsNothing);
+    expect(find.byIcon(Icons.phone_outlined), findsNothing);
     expect(find.text('1234567890'), findsOneWidget);
     expect(find.text('Call Church'), findsOneWidget);
+  });
+
+  testWidgets('OurChurchesScreen shows Overview without address/phone icons and shows only phone numbers',
+      (WidgetTester tester) async {
+    final aboutUs = AboutUs(
+      id: 1,
+      churchName: 'Bethesda Deliverance Church',
+      ministryName: 'The Feet of Heavenly Father Ministries',
+      description: 'Test',
+      contactNumber: '94436-94891',
+      branches: const [
+        ChurchBranch(
+          id: 4,
+          displayName: 'Salem',
+          city: 'Salem',
+          address: 'Test Address',
+          contactNumber: '1234567890',
+          isMain: true,
+          position: 1,
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OurChurchesScreen(initialAboutUs: aboutUs),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Test Address, Salem'), findsOneWidget);
+    expect(find.text('1234567890'), findsOneWidget);
+    expect(find.text('94436-94891'), findsOneWidget);
+    expect(find.textContaining('Helpline:'), findsNothing);
+    expect(find.byIcon(Icons.location_on_outlined), findsNothing);
+    expect(find.byIcon(Icons.phone_rounded), findsNothing);
+    expect(find.byIcon(Icons.phone_in_talk_rounded), findsNothing);
   });
 
   testWidgets('SongCard shows AppLoader while favorite API call is loading and blocks duplicate taps',

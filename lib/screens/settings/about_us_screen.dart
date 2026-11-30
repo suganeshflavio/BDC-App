@@ -603,7 +603,7 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                         ),
                       ),
                       Text(
-                        '${info.branches.length} Church Branches & Contact Info',
+                        '${info.branches.length} Church Branches',
                         style: GoogleFonts.poppins(
                           fontSize: 12,
                           color: AppColors.textSecondary,

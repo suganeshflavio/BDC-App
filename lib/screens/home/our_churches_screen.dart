@@ -221,24 +221,13 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
                     color: AppColors.sunriseGold.withValues(alpha: 0.35),
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.phone_in_talk_rounded,
-                      size: 16,
-                      color: AppColors.sunriseGold,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Helpline: ${info.contactNumber}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  info.contactNumber,
+                  style: GoogleFonts.poppins(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -251,6 +240,9 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
   Widget _buildBranchDetailCard(ChurchBranch branch) {
     final fullAddress = branch.fullAddress;
     final phone = branch.effectivePhone;
+    final title = branch.title.isNotEmpty ? branch.title : 'Church Branch';
+    final showLocationLine = branch.locationLine.isNotEmpty &&
+        branch.locationLine.toLowerCase() != title.toLowerCase();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -295,14 +287,14 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      branch.title.isNotEmpty ? branch.title : 'Church Branch',
+                      title,
                       style: GoogleFonts.hindMadurai(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primaryDark,
                       ),
                     ),
-                    if (branch.locationLine.isNotEmpty)
+                    if (showLocationLine)
                       Text(
                         branch.locationLine,
                         style: GoogleFonts.poppins(
@@ -339,17 +331,27 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
           ),
           if (fullAddress.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  size: 16,
-                  color: AppColors.sunriseAmber,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.scaffoldBackground,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.cardBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Overview',
+                    style: GoogleFonts.poppins(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
                     fullAddress,
                     style: GoogleFonts.poppins(
                       fontSize: 13,
@@ -357,8 +359,8 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
                       height: 1.4,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
           if (phone.isNotEmpty || branch.mapUrl.isNotEmpty) ...[
@@ -367,17 +369,8 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
               children: [
                 if (phone.isNotEmpty)
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: ElevatedButton(
                       onPressed: () => _callPhone(phone),
-                      icon: const Icon(Icons.phone_rounded, size: 16),
-                      label: Text(
-                        phone,
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryDark,
                         foregroundColor: AppColors.amberGlow,
@@ -389,6 +382,14 @@ class _OurChurchesScreenState extends State<OurChurchesScreen> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
+                      ),
+                      child: Text(
+                        phone,
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),

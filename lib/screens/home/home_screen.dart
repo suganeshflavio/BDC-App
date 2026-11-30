@@ -986,6 +986,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void _showBranchDetailsSheet(ChurchBranch branch) {
     final fullAddress = branch.fullAddress;
     final phone = branch.effectivePhone;
+    final title = branch.title.isNotEmpty ? branch.title : 'Church Branch';
+    final showLocationLine = branch.locationLine.isNotEmpty &&
+        branch.locationLine.toLowerCase() != title.toLowerCase();
 
     showModalBottomSheet(
       context: context,
@@ -1032,16 +1035,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        branch.title.isNotEmpty
-                            ? branch.title
-                            : 'Church Branch',
+                        title,
                         style: GoogleFonts.hindMadurai(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: AppColors.primaryDark,
                         ),
                       ),
-                      if (branch.locationLine.isNotEmpty)
+                      if (showLocationLine)
                         Text(
                           branch.locationLine,
                           style: GoogleFonts.poppins(
@@ -1075,18 +1076,22 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (fullAddress.isNotEmpty) ...[
               const SizedBox(height: 16),
-              _buildBranchInfoRow(
-                icon: Icons.location_on_outlined,
-                label: 'Address',
+              _buildBranchInfoBox(
+                label: 'Overview',
                 value: fullAddress,
               ),
             ],
             if (phone.isNotEmpty) ...[
               const SizedBox(height: 12),
-              _buildBranchInfoRow(
-                icon: Icons.phone_outlined,
-                label: 'Contact Number',
-                value: phone,
+              InkWell(
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _callPhone(phone);
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: _buildBranchInfoBox(
+                  value: phone,
+                ),
               ),
             ],
             const SizedBox(height: 20),
@@ -1094,25 +1099,24 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 if (phone.isNotEmpty)
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: ElevatedButton(
                       onPressed: () {
                         Navigator.of(ctx).pop();
                         _callPhone(phone);
                       },
-                      icon: const Icon(Icons.phone_in_talk_rounded, size: 18),
-                      label: Text(
-                        'Call Church',
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primaryDark,
                         foregroundColor: AppColors.amberGlow,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        'Call Church',
+                        style: GoogleFonts.poppins(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
                         ),
                       ),
                     ),
@@ -1167,45 +1171,38 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildBranchInfoRow({
-    required IconData icon,
-    required String label,
+  Widget _buildBranchInfoBox({
+    String? label,
     required String value,
   }) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.scaffoldBackground,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.cardBorder),
       ),
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: AppColors.sunriseAmber),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: GoogleFonts.poppins(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ],
+          if (label != null && label.isNotEmpty) ...[
+            Text(
+              label,
+              style: GoogleFonts.poppins(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textMuted,
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
+          Text(
+            value,
+            style: GoogleFonts.poppins(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textPrimary,
             ),
           ),
         ],
