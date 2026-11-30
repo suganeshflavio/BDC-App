@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../providers/settings_provider.dart';
 import 'font_size_dialog.dart';
 import 'about_us_screen.dart';
+import 'legal_document_screen.dart';
 import '../feedback/feedback_screen.dart';
 import '../../core/services/storage_service.dart';
 import '../../core/config/app_environment.dart';
@@ -195,8 +196,6 @@ class SettingsScreen extends StatelessWidget {
                       //   onTap: () => _showUserAccessSheet(context),
                       // ),
 
-                      const Divider(color: AppColors.cardBorder, height: 1),
-
                       // 2. Font Size
                       _buildSettingsTile(
                         icon: Icons.format_size_rounded,
@@ -278,6 +277,81 @@ class SettingsScreen extends StatelessWidget {
                           Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (_) => const AboutUsScreen(),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                // Legal Section Label
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'LEGAL & POLICIES',
+                    style: GoogleFonts.poppins(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Legal Group Card
+                Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.cardBackground,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.cardBorder),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryDark.withValues(alpha: 0.04),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    children: [
+                      _buildSettingsTile(
+                        icon: Icons.privacy_tip_outlined,
+                        title: 'Privacy Policy',
+                        subtitle: 'தனியுரிமைக் கொள்கை • Data & privacy practices',
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const LegalDocumentScreen.privacyPolicy(),
+                            ),
+                          );
+                        },
+                      ),
+                      const Divider(color: AppColors.cardBorder, height: 1),
+                      _buildSettingsTile(
+                        icon: Icons.description_outlined,
+                        title: 'Terms & Conditions',
+                        subtitle: 'விதிமுறைகள் • App usage terms & guidelines',
+                        trailing: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppColors.textSecondary,
+                          size: 20,
+                        ),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const LegalDocumentScreen.termsAndConditions(),
                             ),
                           );
                         },

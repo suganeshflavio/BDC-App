@@ -55,6 +55,19 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
+  void _onTabSelected(int index) {
+    setState(() => _currentIndex = index);
+    if (index == 1) {
+      _songProvider.loadSongs();
+    } else if (index == 2) {
+      _favoriteProvider.loadFavorites();
+    } else if (index == 3) {
+      _notificationProvider.loadNotifications();
+    } else if (index == 4) {
+      _prayerRequestProvider.loadPrayerRequests();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final screens = [
@@ -62,6 +75,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         songProvider: _songProvider,
         favoriteProvider: _favoriteProvider,
         settingsProvider: _settingsProvider,
+        onNavigateToSongs: () => _onTabSelected(1),
+        onNavigateToPrayer: () => _onTabSelected(4),
       ),
       AllSongsScreen(
         songProvider: _songProvider,
@@ -110,18 +125,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
               unselectedItemColor: AppColors.inactiveNav,
               type: BottomNavigationBarType.fixed,
               elevation: 0,
-              onTap: (index) {
-                setState(() => _currentIndex = index);
-                if (index == 1) {
-                  _songProvider.loadSongs();
-                } else if (index == 2) {
-                  _favoriteProvider.loadFavorites();
-                } else if (index == 3) {
-                  _notificationProvider.loadNotifications();
-                } else if (index == 4) {
-                  _prayerRequestProvider.loadPrayerRequests();
-                }
-              },
+              onTap: _onTabSelected,
               items: [
                 const BottomNavigationBarItem(
                   icon: Icon(Icons.home_outlined),

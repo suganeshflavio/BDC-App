@@ -5,6 +5,8 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/storage_service.dart';
 import '../../models/prayer_request.dart';
 import '../../providers/prayer_request_provider.dart';
+import '../../widgets/app_loader.dart';
+import '../../widgets/skeleton_loaders.dart';
 
 class PrayerRequestsScreen extends StatefulWidget {
   final PrayerRequestProvider? provider;
@@ -443,13 +445,10 @@ class _PrayerRequestsScreenState extends State<PrayerRequestsScreen> {
                             elevation: 0,
                           ),
                           child: isSubmittingLocal
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: AppColors.sunriseGold,
-                                    strokeWidth: 2.5,
-                                  ),
+                              ? const AppLoader(
+                                  size: 22,
+                                  strokeWidth: 2.4,
+                                  color: AppColors.sunriseGold,
                                 )
                               : Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -857,14 +856,24 @@ class _PrayerRequestsScreenState extends State<PrayerRequestsScreen> {
                       ),
                     if (isPending) ...[
                       const SizedBox(width: 6),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                        color: AppColors.favoriteRed,
-                        tooltip: 'Delete Request',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                        onPressed: () => _confirmDelete(request),
-                      ),
+                      if (_provider.isDeleting(request.id))
+                        const Padding(
+                          padding: EdgeInsets.all(2),
+                          child: AppLoader(
+                            size: 16,
+                            strokeWidth: 2.0,
+                            color: AppColors.favoriteRed,
+                          ),
+                        )
+                      else
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                          color: AppColors.favoriteRed,
+                          tooltip: 'Delete Request',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(),
+                          onPressed: () => _confirmDelete(request),
+                        ),
                     ],
                   ],
                 ),
@@ -1035,27 +1044,6 @@ class _PrayerRequestsScreenState extends State<PrayerRequestsScreen> {
   }
 
   Widget _buildLoadingSkeleton() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Column(
-        children: List.generate(3, (index) {
-          return Container(
-            margin: const EdgeInsets.symmetric(vertical: 6),
-            height: 110,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.cardBorder),
-            ),
-            child: const Center(
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.sunriseGold,
-              ),
-            ),
-          );
-        }),
-      ),
-    );
+    return const PrayerRequestListSkeleton(count: 3);
   }
 }

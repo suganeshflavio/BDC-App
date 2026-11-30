@@ -11,10 +11,13 @@ import 'package:chruch_coir/providers/settings_provider.dart';
 import 'package:chruch_coir/providers/favorite_provider.dart';
 import 'package:chruch_coir/providers/feedback_provider.dart';
 import 'package:chruch_coir/providers/prayer_request_provider.dart';
+import 'package:chruch_coir/models/about_us.dart';
 import 'package:chruch_coir/models/prayer_request.dart';
 import 'package:chruch_coir/models/feedback_question.dart';
 import 'package:chruch_coir/models/announcement.dart';
+import 'package:chruch_coir/models/song.dart';
 import 'package:chruch_coir/core/services/api_exception.dart';
+import 'dart:async';
 
 void main() {
   setUp(() async {
@@ -513,6 +516,132 @@ void main() {
       // Exactly ONE /auth/device call should have been made
       expect(authCallCount, 1);
       expect(StorageService.getAuthToken(), 'dedup-token-abc');
+    });
+  });
+
+  group('AboutUs Branches & Favorite Loading State Tests', () {
+    test('AboutUs.fromJson parses branches sorted by position and exposes branch details', () {
+      final json = {
+        'id': 1,
+        'branches': [
+          {
+            'id': 5,
+            'address': 'demo city',
+            'branch_name': 'demo1 place',
+            'church_address': 'demo city',
+            'city': 'demo 1 city',
+            'contact_number': '9823797293',
+            'created_at': '2026-11-30T10:57:21.005Z',
+            'display_name': 'demo1 place',
+            'is_main': false,
+            'map_url': '',
+            'name': 'demo1 place',
+            'phone': '9823797293',
+            'position': 3,
+            'postal_code': null,
+            'state': null,
+            'updated_at': '2026-11-30T10:57:21.005Z',
+          },
+          {
+            'id': 4,
+            'address': 'demo city',
+            'branch_name': 'demo  name',
+            'church_address': 'demo city',
+            'city': 'demo city',
+            'contact_number': '1234567890',
+            'created_at': '2026-11-30T10:57:20.999Z',
+            'display_name': 'demo  name',
+            'is_main': true,
+            'map_url': '',
+            'name': 'demo  name',
+            'phone': '1234567890',
+            'position': 2,
+            'postal_code': null,
+            'state': null,
+            'updated_at': '2026-11-30T10:57:20.999Z',
+          },
+        ],
+        'church_name': 'Bethesda Deliverance Church',
+        'contact_number': '94436-94891',
+        'description': 'Test description',
+        'ministry_name': 'The Feet of Heavenly Father Ministries',
+      };
+
+      final about = AboutUs.fromJson(json);
+      expect(about.churchName, 'Bethesda Deliverance Church');
+      expect(about.branches.length, 2);
+
+      // Sorted by position (2 before 3)
+      expect(about.branches[0].id, 4);
+      expect(about.branches[0].isMain, isTrue);
+      expect(about.branches[0].title, 'demo  name');
+      expect(about.branches[0].effectivePhone, '1234567890');
+      expect(about.branches[0].fullAddress, 'demo city');
+
+      expect(about.branches[1].id, 5);
+      expect(about.branches[1].isMain, isFalse);
+      expect(about.branches[1].title, 'demo1 place');
+      expect(about.branches[1].effectivePhone, '9823797293');
+      expect(about.branches[1].fullAddress, 'demo city, demo 1 city');
+    });
+
+    test('SongProvider and FavoriteProvider expose per-song loading while favorite API is in flight', () async {
+      final completer = Completer<http.Response>();
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/auth/device')) {
+          return http.Response(
+            jsonEncode({'token': 'tok', 'user': {'id': 1, 'name': 'User', 'email': '', 'phone': null, 'role': 'user'}}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/songs/10/favorite')) {
+          return await completer.future;
+        }
+        return http.Response('{"songs":[]}', 200, headers: {'content-type': 'application/json'});
+      });
+
+      await StorageService.saveAuthToken('tok');
+      final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+      final songProvider = SongProvider(apiService: apiService);
+      final favoriteProvider = FavoriteProvider(apiService: apiService);
+      final song = Song(id: 10, songNumber: 10, title: 'Test Song', titleThanglish: 'Test Song');
+
+      final toggleFuture = songProvider.toggleFavorite(song);
+      await Future<void>.delayed(Duration.zero);
+      expect(songProvider.isFavoriteLoading(10), isTrue);
+      expect(song.isFavorite, isFalse);
+
+      completer.complete(http.Response('{"status":"ok"}', 200));
+      await toggleFuture;
+
+      expect(songProvider.isFavoriteLoading(10), isFalse);
+      expect(song.isFavorite, isTrue);
+
+      // Now test removeFavorite loading state on FavoriteProvider
+      final removeCompleter = Completer<http.Response>();
+      final removeClient = MockClient((request) async {
+        if (request.url.path.endsWith('/songs/10/favorite')) {
+          return await removeCompleter.future;
+        }
+        return http.Response('{"songs":[]}', 200);
+      });
+      final removeApi = ApiService(baseUrl: 'https://test.api/v1', client: removeClient);
+      final favProvider = FavoriteProvider(apiService: removeApi);
+      favProvider.applyFavoriteSong(song);
+      expect(favProvider.favorites.length, 1);
+
+      final removeFuture = favProvider.removeFavorite(song);
+      await Future<void>.delayed(Duration.zero);
+      expect(favProvider.isFavoriteLoading(10), isTrue);
+
+      removeCompleter.complete(http.Response('{"status":"removed"}', 200));
+      await removeFuture;
+
+      expect(favProvider.isFavoriteLoading(10), isFalse);
+      expect(favProvider.favorites, isEmpty);
+      expect(song.isFavorite, isFalse);
+      expect(favoriteProvider.isFavoriteLoading(10), isFalse);
     });
   });
 }

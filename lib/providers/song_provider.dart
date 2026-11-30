@@ -9,6 +9,7 @@ class SongProvider extends ChangeNotifier {
   bool _isLoading = false;
   String _searchQuery = '';
   String? _errorMessage;
+  final Set<int> _togglingFavoriteIds = {};
 
   SongProvider({ApiService? apiService})
       : _apiService = apiService ?? ApiService();
@@ -17,6 +18,7 @@ class SongProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String get searchQuery => _searchQuery;
   String? get errorMessage => _errorMessage;
+  bool isFavoriteLoading(int songId) => _togglingFavoriteIds.contains(songId);
 
   Future<void> loadSongs({String? query, bool forceRefresh = false}) async {
     _isLoading = true;
@@ -46,12 +48,30 @@ class SongProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> toggleFavorite(Song song) async {
+  Future<void> toggleFavorite(
+    Song song, {
+    Future<void> Function(Song updatedSong)? onSynced,
+  }) async {
+    if (_togglingFavoriteIds.contains(song.id)) return;
+
     final nextState = !song.isFavorite;
-    song.isFavorite = nextState;
+    _togglingFavoriteIds.add(song.id);
     notifyListeners();
 
-    await _apiService.toggleFavorite(song.id, nextState);
+    try {
+      await _apiService.toggleFavorite(song.id, nextState);
+      song.isFavorite = nextState;
+      final idx = _songs.indexWhere((s) => s.id == song.id);
+      if (idx != -1) {
+        _songs[idx].isFavorite = nextState;
+      }
+      if (onSynced != null) {
+        await onSynced(song);
+      }
+    } finally {
+      _togglingFavoriteIds.remove(song.id);
+      notifyListeners();
+    }
   }
 
   void updateFavoriteStatus(int songId, bool isFav) {

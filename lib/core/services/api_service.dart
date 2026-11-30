@@ -237,8 +237,15 @@ class ApiService {
 
   /// Toggle Favorite POST / DELETE /songs/:id/favorite
   Future<bool> toggleFavorite(int songId, bool makeFavorite) async {
-    // 1. Always update local storage first
-    final isFav = await StorageService.toggleFavorite(songId);
+    // 1. Always update local storage & cached songs first
+    final isFav = await StorageService.setFavorite(songId, makeFavorite);
+    if (_cachedSongs != null) {
+      for (var i = 0; i < _cachedSongs!.length; i++) {
+        if (_cachedSongs![i].id == songId) {
+          _cachedSongs![i].isFavorite = makeFavorite;
+        }
+      }
+    }
 
     // 2. Server sync with token header
     try {
@@ -410,7 +417,10 @@ class ApiService {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic>) {
-          _cachedAboutUs = AboutUs.fromJson(data);
+          final payload = data['about_us'] is Map<String, dynamic>
+              ? data['about_us'] as Map<String, dynamic>
+              : data;
+          _cachedAboutUs = AboutUs.fromJson(payload);
           return _cachedAboutUs;
         }
       }

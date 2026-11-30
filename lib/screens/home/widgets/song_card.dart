@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
 import '../../../models/song.dart';
+import '../../../widgets/app_loader.dart';
 
 class SongCard extends StatelessWidget {
   final Song song;
   final VoidCallback onTap;
   final VoidCallback onToggleFavorite;
+  final bool isFavoriteLoading;
 
   const SongCard({
     super.key,
     required this.song,
     required this.onTap,
     required this.onToggleFavorite,
+    this.isFavoriteLoading = false,
   });
 
   @override
@@ -114,30 +117,43 @@ class SongCard extends StatelessWidget {
 
                 const SizedBox(width: 8),
 
-                // Heart Icon Button (Pick / Add to Fav)
-                IconButton(
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    transitionBuilder: (child, anim) => ScaleTransition(
-                      scale: anim,
-                      child: child,
+                // Heart Icon Button (Pick / Add to Fav) with API loading spinner
+                if (isFavoriteLoading)
+                  const SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: Center(
+                      child: AppLoader(
+                        size: 20,
+                        strokeWidth: 2.2,
+                        color: AppColors.sunriseGold,
+                      ),
                     ),
-                    child: Icon(
-                      song.isFavorite
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      key: ValueKey<bool>(song.isFavorite),
-                      color: song.isFavorite
-                          ? AppColors.favoriteRed
-                          : AppColors.textMuted,
-                      size: 24,
+                  )
+                else
+                  IconButton(
+                    icon: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      transitionBuilder: (child, anim) => ScaleTransition(
+                        scale: anim,
+                        child: child,
+                      ),
+                      child: Icon(
+                        song.isFavorite
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        key: ValueKey<bool>(song.isFavorite),
+                        color: song.isFavorite
+                            ? AppColors.favoriteRed
+                            : AppColors.textMuted,
+                        size: 24,
+                      ),
                     ),
+                    tooltip: song.isFavorite
+                        ? 'Remove from Favorites'
+                        : 'Add to Favorites',
+                    onPressed: onToggleFavorite,
                   ),
-                  tooltip: song.isFavorite
-                      ? 'Remove from Favorites'
-                      : 'Add to Favorites',
-                  onPressed: onToggleFavorite,
-                ),
               ],
             ),
           ),

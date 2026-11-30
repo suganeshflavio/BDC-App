@@ -13,10 +13,16 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:chruch_coir/core/services/api_service.dart';
 import 'package:chruch_coir/screens/feedback/feedback_screen.dart';
+import 'package:chruch_coir/screens/home/home_screen.dart';
+import 'package:chruch_coir/screens/home/widgets/song_card.dart';
+import 'package:chruch_coir/screens/settings/settings_screen.dart';
+import 'package:chruch_coir/widgets/app_loader.dart';
+import 'package:chruch_coir/widgets/skeleton_loaders.dart';
 import 'package:chruch_coir/providers/feedback_provider.dart';
 import 'package:chruch_coir/providers/settings_provider.dart';
 import 'package:chruch_coir/providers/song_provider.dart';
 import 'package:chruch_coir/providers/favorite_provider.dart';
+import 'dart:async';
 
 void main() {
   setUp(() async {
@@ -177,5 +183,204 @@ void main() {
 
     // Verify inline validation error is shown
     expect(find.textContaining('Please enter your name'), findsWidgets);
+  });
+
+  testWidgets('HomeScreen displays Our Churches branches, removes Latest Added Songs, and shows 2 static banners',
+      (WidgetTester tester) async {
+    await StorageService.saveAuthToken('test-token');
+    final mockClient = MockClient((request) async {
+      if (request.url.path.endsWith('/about_us')) {
+        return http.Response(
+          jsonEncode({
+            'id': 1,
+            'branches': [
+              {
+                'id': 4,
+                'address': 'demo city',
+                'branch_name': 'demo  name',
+                'church_address': 'demo city',
+                'city': 'demo city',
+                'contact_number': '1234567890',
+                'display_name': 'demo  name',
+                'is_main': true,
+                'map_url': '',
+                'name': 'demo  name',
+                'phone': '1234567890',
+                'position': 2,
+              },
+              {
+                'id': 5,
+                'address': 'demo city',
+                'branch_name': 'demo1 place',
+                'church_address': 'demo city',
+                'city': 'demo 1 city',
+                'contact_number': '9823797293',
+                'display_name': 'demo1 place',
+                'is_main': false,
+                'map_url': '',
+                'name': 'demo1 place',
+                'phone': '9823797293',
+                'position': 3,
+              },
+            ],
+            'church_name': 'Bethesda Deliverance Church',
+            'contact_number': '94436-94891',
+            'description': 'Test',
+            'ministry_name': 'The Feet of Heavenly Father Ministries',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      if (request.url.path.contains('/announcements')) {
+        return http.Response(
+          jsonEncode({'announcements': []}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+    });
+
+    final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+    int songsNavCount = 0;
+    int prayerNavCount = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          songProvider: SongProvider(apiService: apiService),
+          favoriteProvider: FavoriteProvider(apiService: apiService),
+          settingsProvider: SettingsProvider(),
+          apiService: apiService,
+          onNavigateToSongs: () => songsNavCount++,
+          onNavigateToPrayer: () => prayerNavCount++,
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    // Latest Added Songs should be removed
+    expect(find.text('Latest Added Songs'), findsNothing);
+
+    // Our Churches section & branches from JSON should be rendered
+    expect(find.text('Our Churches'), findsOneWidget);
+    expect(find.text('View All'), findsOneWidget);
+    expect(find.text('demo  name'), findsOneWidget);
+    expect(find.text('demo1 place'), findsOneWidget);
+
+    // Static banners for Songs and Prayer Request should be rendered & clickable
+    expect(find.text('Songs'), findsOneWidget);
+    expect(find.text('Prayer Request'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('songs_banner')));
+    await tester.pump();
+    expect(songsNavCount, 1);
+
+    await tester.tap(find.byKey(const Key('prayer_banner')));
+    await tester.pump();
+    expect(prayerNavCount, 1);
+
+    // Tapping a church branch opens its details bottom sheet
+    await tester.tap(find.text('demo  name'));
+    await tester.pumpAndSettle();
+    expect(find.text('1234567890'), findsOneWidget);
+    expect(find.text('Call Church'), findsOneWidget);
+  });
+
+  testWidgets('SongCard shows AppLoader while favorite API call is loading and blocks duplicate taps',
+      (WidgetTester tester) async {
+    int tapCount = 0;
+    final song = Song(
+      id: 1,
+      songNumber: 1,
+      title: 'Test Song',
+      titleThanglish: 'Test Song',
+      isFavorite: false,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SongCard(
+            song: song,
+            isFavoriteLoading: true,
+            onTap: () {},
+            onToggleFavorite: () => tapCount++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(AppLoader), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border_rounded), findsNothing);
+
+    await tester.tap(find.byType(AppLoader));
+    await tester.pump();
+    expect(tapCount, 0);
+  });
+
+  testWidgets('FeedbackScreen uses skeleton loader without CircularProgressIndicator spinner while loading',
+      (WidgetTester tester) async {
+    final completer = Completer<http.Response>();
+    final mockClient = MockClient((request) async {
+      if (request.url.path.endsWith('/feedback_questions')) {
+        return await completer.future;
+      }
+      return http.Response('{}', 200);
+    });
+
+    await StorageService.saveAuthToken('test-token');
+    final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+    final feedbackProvider = FeedbackProvider(apiService: apiService);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FeedbackScreen(provider: feedbackProvider),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(FeedbackQuestionsSkeleton), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    completer.complete(
+      http.Response(jsonEncode({'feedback_questions': []}), 200),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('SettingsScreen opens Privacy Policy and Terms & Conditions screens',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(settingsProvider: SettingsProvider()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('LEGAL & POLICIES'), findsOneWidget);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Terms & Conditions'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Privacy Policy'));
+    await tester.tap(find.text('Privacy Policy'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Information We Collect'), findsOneWidget);
+    expect(find.text('Call Helpline: 94436-94891'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Terms & Conditions'));
+    await tester.tap(find.text('Terms & Conditions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Acceptance of Terms'), findsOneWidget);
+    expect(find.text('Permitted Use & Community Conduct'), findsOneWidget);
   });
 }

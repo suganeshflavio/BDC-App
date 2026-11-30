@@ -8,6 +8,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/song_provider.dart';
 import '../../providers/favorite_provider.dart';
 import '../settings/font_size_dialog.dart';
+import '../../widgets/app_loader.dart';
 import '../../widgets/skeleton_loaders.dart';
 
 class LyricsScreen extends StatefulWidget {
@@ -31,6 +32,7 @@ class LyricsScreen extends StatefulWidget {
 class _LyricsScreenState extends State<LyricsScreen> {
   late Song _currentSong;
   bool _isLoading = false;
+  bool _isTogglingFavorite = false;
 
   @override
   void initState() {
@@ -54,12 +56,22 @@ class _LyricsScreenState extends State<LyricsScreen> {
     }
   }
 
-  void _toggleFavorite() {
-    setState(() {
-      _currentSong.isFavorite = !_currentSong.isFavorite;
-    });
-    widget.songProvider.toggleFavorite(_currentSong);
-    widget.favoriteProvider.loadFavorites();
+  Future<void> _toggleFavorite() async {
+    if (_isTogglingFavorite) return;
+    setState(() => _isTogglingFavorite = true);
+    try {
+      await widget.songProvider.toggleFavorite(
+        _currentSong,
+        onSynced: (updatedSong) async {
+          widget.favoriteProvider.applyFavoriteSong(updatedSong);
+          await widget.favoriteProvider.loadFavorites(silent: true);
+        },
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingFavorite = false);
+      }
+    }
   }
 
   void _copyAllLyrics() {
@@ -169,21 +181,34 @@ class _LyricsScreenState extends State<LyricsScreen> {
                   );
                 },
               ),
-              // Favorite Button
-              IconButton(
-                icon: Icon(
-                  _currentSong.isFavorite
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: _currentSong.isFavorite
-                      ? AppColors.favoriteRed
-                      : Colors.white,
+              // Favorite Button with API loading spinner
+              if (_isTogglingFavorite)
+                const SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: Center(
+                    child: AppLoader(
+                      size: 20,
+                      strokeWidth: 2.2,
+                      color: AppColors.sunriseGold,
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  icon: Icon(
+                    _currentSong.isFavorite
+                        ? Icons.favorite_rounded
+                        : Icons.favorite_border_rounded,
+                    color: _currentSong.isFavorite
+                        ? AppColors.favoriteRed
+                        : Colors.white,
+                  ),
+                  tooltip: _currentSong.isFavorite
+                      ? 'Remove from Favorites'
+                      : 'Add to Favorites',
+                  onPressed: _toggleFavorite,
                 ),
-                tooltip: _currentSong.isFavorite
-                    ? 'Remove from Favorites'
-                    : 'Add to Favorites',
-                onPressed: _toggleFavorite,
-              ),
               // Copy All Lyrics Button
               IconButton(
                 icon: const Icon(Icons.copy_rounded, color: Colors.white),
@@ -429,25 +454,25 @@ class _LyricsScreenState extends State<LyricsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.sunriseGold,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'பல்லவி (Chorus)',
-                    style: GoogleFonts.hindMadurai(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primaryDark,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            // Row(
+            //   children: [
+            //     Container(
+            //       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            //       decoration: BoxDecoration(
+            //         color: AppColors.sunriseGold,
+            //         borderRadius: BorderRadius.circular(12),
+            //       ),
+            //       child: Text(
+            //         'பல்லவி (Chorus)',
+            //         style: GoogleFonts.hindMadurai(
+            //           fontSize: 12,
+            //           fontWeight: FontWeight.w700,
+            //           color: AppColors.primaryDark,
+            //         ),
+            //       ),
+            //     ),
+            //   ],
+            // ),
             const SizedBox(height: 12),
             Text(
               verse.content,
@@ -482,26 +507,26 @@ class _LyricsScreenState extends State<LyricsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (numberStr.isNotEmpty) ...[
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryDark.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  numberStr,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
+            // if (numberStr.isNotEmpty) ...[
+            //   Container(
+            //     width: 28,
+            //     height: 28,
+            //     decoration: BoxDecoration(
+            //       color: AppColors.primaryDark.withValues(alpha: 0.08),
+            //       shape: BoxShape.circle,
+            //     ),
+            //     alignment: Alignment.center,
+            //     child: Text(
+            //       numberStr,
+            //       style: GoogleFonts.poppins(
+            //         fontSize: 13,
+            //         fontWeight: FontWeight.w700,
+            //         color: AppColors.primary,
+            //       ),
+            //     ),
+            //   ),
+            //   const SizedBox(height: 10),
+            // ],
             Text(
               verse.content,
               style: GoogleFonts.hindMadurai(

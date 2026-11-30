@@ -90,6 +90,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                           final song = favorites[index];
                           return SongCard(
                             song: song,
+                            isFavoriteLoading: widget.favoriteProvider
+                                .isFavoriteLoading(song.id),
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(

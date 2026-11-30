@@ -4,6 +4,8 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/storage_service.dart';
 import '../../models/feedback_question.dart';
 import '../../providers/feedback_provider.dart';
+import '../../widgets/app_loader.dart';
+import '../../widgets/skeleton_loaders.dart';
 
 class FeedbackScreen extends StatefulWidget {
   final FeedbackProvider? provider;
@@ -357,13 +359,10 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                             elevation: 0,
                           ),
                           child: isSubmitting
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    color: AppColors.sunriseGold,
-                                    strokeWidth: 2.5,
-                                  ),
+                              ? const AppLoader(
+                                  size: 22,
+                                  strokeWidth: 2.4,
+                                  color: AppColors.sunriseGold,
                                 )
                               : Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -617,25 +616,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   }
 
   Widget _buildLoadingSkeleton() {
-    return Column(
-      children: List.generate(2, (index) {
-        return Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          height: 140,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.cardBorder),
-          ),
-          child: const Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: AppColors.sunriseGold,
-            ),
-          ),
-        );
-      }),
-    );
+    return const FeedbackQuestionsSkeleton(count: 3);
   }
 
   Widget _buildNameCard() {

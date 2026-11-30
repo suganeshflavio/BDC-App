@@ -5,6 +5,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/services/api_service.dart';
 import '../../models/about_us.dart';
 import '../../providers/settings_provider.dart';
+import '../home/our_churches_screen.dart';
 import 'font_size_dialog.dart';
 import '../../widgets/skeleton_loaders.dart';
 
@@ -424,6 +425,11 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                           // 6. Senior Pastor Profile Card (Below Call Prayer Line)
                           _buildPastorProfileCard(),
 
+                          if (_aboutUs?.branches.isNotEmpty == true) ...[
+                            const SizedBox(height: 20),
+                            _buildBranchesLinkCard(_aboutUs!),
+                          ],
+
                           // 7. Font Size Preference Card (if settingsProvider present)
                   if (widget.settingsProvider != null) ...[
                     const SizedBox(height: 20),
@@ -534,6 +540,86 @@ class _AboutUsScreenState extends State<AboutUsScreen> {
                 ],
               ),
             ),
+      ),
+    );
+  }
+
+  Widget _buildBranchesLinkCard(AboutUs info) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDark.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => OurChurchesScreen(
+                  initialAboutUs: info,
+                  apiService: _apiService,
+                ),
+              ),
+            );
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.sunriseGold.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.church_rounded,
+                    color: AppColors.primaryDark,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Our Churches • எங்கள் சபைகள்',
+                        style: GoogleFonts.poppins(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      Text(
+                        '${info.branches.length} Church Branches & Contact Info',
+                        style: GoogleFonts.poppins(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.primaryDark,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

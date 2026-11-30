@@ -7,16 +7,20 @@ class FavoriteProvider extends ChangeNotifier {
 
   List<Song> _favorites = [];
   bool _isLoading = false;
+  final Set<int> _togglingFavoriteIds = {};
 
   FavoriteProvider({ApiService? apiService})
       : _apiService = apiService ?? ApiService();
 
   List<Song> get favorites => _favorites;
   bool get isLoading => _isLoading;
+  bool isFavoriteLoading(int songId) => _togglingFavoriteIds.contains(songId);
 
-  Future<void> loadFavorites() async {
-    _isLoading = true;
-    notifyListeners();
+  Future<void> loadFavorites({bool silent = false}) async {
+    if (!silent) {
+      _isLoading = true;
+      notifyListeners();
+    }
 
     try {
       _favorites = await _apiService.fetchFavorites();
@@ -28,22 +32,54 @@ class FavoriteProvider extends ChangeNotifier {
     }
   }
 
+  void applyFavoriteSong(Song song) {
+    if (song.isFavorite) {
+      final idx = _favorites.indexWhere((s) => s.id == song.id);
+      if (idx == -1) {
+        _favorites.insert(0, song);
+      } else {
+        _favorites[idx] = song;
+      }
+    } else {
+      _favorites.removeWhere((s) => s.id == song.id);
+    }
+    notifyListeners();
+  }
+
   Future<void> removeFavorite(Song song) async {
-    _favorites.removeWhere((s) => s.id == song.id);
+    if (_togglingFavoriteIds.contains(song.id)) return;
+
+    _togglingFavoriteIds.add(song.id);
     notifyListeners();
 
-    await _apiService.toggleFavorite(song.id, false);
+    try {
+      await _apiService.toggleFavorite(song.id, false);
+      song.isFavorite = false;
+      _favorites.removeWhere((s) => s.id == song.id);
+    } finally {
+      _togglingFavoriteIds.remove(song.id);
+      notifyListeners();
+    }
   }
 
   Future<void> toggleFavorite(Song song) async {
+    if (_togglingFavoriteIds.contains(song.id)) return;
+
     final exists = _favorites.any((s) => s.id == song.id);
     if (exists) {
       await removeFavorite(song);
     } else {
-      song.isFavorite = true;
+      _togglingFavoriteIds.add(song.id);
       _favorites.insert(0, song);
       notifyListeners();
-      await _apiService.toggleFavorite(song.id, true);
+
+      try {
+        await _apiService.toggleFavorite(song.id, true);
+        song.isFavorite = true;
+      } finally {
+        _togglingFavoriteIds.remove(song.id);
+        notifyListeners();
+      }
     }
   }
 }

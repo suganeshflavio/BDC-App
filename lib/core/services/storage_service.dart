@@ -35,6 +35,17 @@ class StorageService {
     return !isFav;
   }
 
+  static Future<bool> setFavorite(int songId, bool isFavorite) async {
+    final ids = getFavoriteIds();
+    if (isFavorite) {
+      ids.add(songId);
+    } else {
+      ids.remove(songId);
+    }
+    await saveFavoriteIds(ids);
+    return isFavorite;
+  }
+
   // Font Size
   static double getFontSize() {
     return _prefs?.getDouble(_keyFontSize) ?? 18.0;

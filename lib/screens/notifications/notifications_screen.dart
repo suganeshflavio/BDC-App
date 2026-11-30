@@ -235,7 +235,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
                     ),
                     child: Text(
-                      'தலைப்பு: ${item.scriptureText}',
+                      item.scriptureText,
                       style: GoogleFonts.hindMadurai(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

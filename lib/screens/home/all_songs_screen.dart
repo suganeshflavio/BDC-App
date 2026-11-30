@@ -158,6 +158,8 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
                           final song = songs[index];
                           return SongCard(
                             song: song,
+                            isFavoriteLoading: widget.songProvider
+                                .isFavoriteLoading(song.id),
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute(
@@ -171,8 +173,15 @@ class _AllSongsScreenState extends State<AllSongsScreen> {
                               );
                             },
                             onToggleFavorite: () async {
-                              await widget.songProvider.toggleFavorite(song);
-                              await widget.favoriteProvider.loadFavorites();
+                              await widget.songProvider.toggleFavorite(
+                                song,
+                                onSynced: (updatedSong) async {
+                                  widget.favoriteProvider
+                                      .applyFavoriteSong(updatedSong);
+                                  await widget.favoriteProvider
+                                      .loadFavorites(silent: true);
+                                },
+                              );
                             },
                           );
                         },

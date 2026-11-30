@@ -9,6 +9,7 @@ class PrayerRequestProvider extends ChangeNotifier {
   List<PrayerRequest> _requests = [];
   bool _isLoading = false;
   bool _isSubmitting = false;
+  final Set<int> _deletingIds = {};
   String? _errorMessage;
   int _currentPage = 1;
   int _totalPages = 1;
@@ -20,6 +21,7 @@ class PrayerRequestProvider extends ChangeNotifier {
   List<PrayerRequest> get requests => _requests;
   bool get isLoading => _isLoading;
   bool get isSubmitting => _isSubmitting;
+  bool isDeleting(int id) => _deletingIds.contains(id);
   String? get errorMessage => _errorMessage;
   int get currentPage => _currentPage;
   int get totalPages => _totalPages;
@@ -109,22 +111,25 @@ class PrayerRequestProvider extends ChangeNotifier {
   }
 
   Future<bool> deletePrayerRequest(int id) async {
+    if (_deletingIds.contains(id)) return false;
+    _deletingIds.add(id);
     _errorMessage = null;
+    notifyListeners();
     try {
       final success = await _apiService.deletePrayerRequest(id);
       if (success) {
         _requests.removeWhere((item) => item.id == id);
         if (_totalCount > 0) _totalCount--;
-        notifyListeners();
         return true;
       }
     } on ApiException catch (e) {
       _errorMessage = e.message;
       debugPrint('PrayerRequestProvider.deletePrayerRequest API error: ${e.message}');
-      notifyListeners();
     } catch (e) {
       _errorMessage = 'Failed to delete prayer request. Please try again.';
       debugPrint('PrayerRequestProvider.deletePrayerRequest error: $e');
+    } finally {
+      _deletingIds.remove(id);
       notifyListeners();
     }
     return false;

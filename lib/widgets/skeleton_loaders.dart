@@ -389,14 +389,188 @@ class BannerCarouselSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: AppShimmer(
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.cardBorder, width: 0.8),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shimmer placeholder for loading network images inside cards/banners
+class BannerImageSkeleton extends StatelessWidget {
+  const BannerImageSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
     return AppShimmer(
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        height: 155,
-        decoration: BoxDecoration(
-          color: AppColors.cardBackground,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.cardBorder, width: 0.8),
+        width: double.infinity,
+        height: double.infinity,
+        color: AppColors.cardBackground,
+      ),
+    );
+  }
+}
+
+/// Shimmer placeholder for the Our Churches horizontal section on HomeScreen
+class OurChurchesSkeleton extends StatelessWidget {
+  const OurChurchesSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: const [
+                Row(
+                  children: [
+                    SkeletonBox(width: 28, height: 28, borderRadius: 8),
+                    SizedBox(width: 8),
+                    SkeletonBox(width: 120, height: 18, borderRadius: 6),
+                  ],
+                ),
+                SkeletonBox(width: 68, height: 18, borderRadius: 6),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: List.generate(3, (index) {
+                return Expanded(
+                  child: Container(
+                    height: 136,
+                    margin: EdgeInsets.only(right: index < 2 ? 10 : 0),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.cardBackground,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppColors.cardBorder, width: 0.8),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        SkeletonBox(width: 34, height: 34, borderRadius: 10),
+                        SizedBox(height: 10),
+                        SkeletonBox(width: 72, height: 12, borderRadius: 5),
+                        SizedBox(height: 6),
+                        SkeletonBox(width: 48, height: 9, borderRadius: 4),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shimmer placeholder for Feedback Questions list
+class FeedbackQuestionsSkeleton extends StatelessWidget {
+  final int count;
+
+  const FeedbackQuestionsSkeleton({super.key, this.count = 3});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Column(
+        children: List.generate(count, (index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.cardBorder, width: 0.8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                SkeletonBox(width: 90, height: 22, borderRadius: 8),
+                SizedBox(height: 12),
+                SkeletonBox(width: 240, height: 15, borderRadius: 6),
+                SizedBox(height: 6),
+                SkeletonBox(width: 180, height: 12, borderRadius: 5),
+                SizedBox(height: 14),
+                SkeletonBox(
+                  width: double.infinity,
+                  height: 76,
+                  borderRadius: 14,
+                ),
+              ],
+            ),
+          );
+        }),
+      ),
+    );
+  }
+}
+
+/// Shimmer placeholder for Prayer Requests list
+class PrayerRequestListSkeleton extends StatelessWidget {
+  final int count;
+
+  const PrayerRequestListSkeleton({super.key, this.count = 3});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          children: List.generate(count, (index) {
+            return Container(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppColors.cardBackground,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.cardBorder, width: 0.8),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      SkeletonBox(width: 125, height: 22, borderRadius: 12),
+                      SkeletonBox(width: 68, height: 14, borderRadius: 6),
+                    ],
+                  ),
+                  SizedBox(height: 12),
+                  SkeletonBox(width: double.infinity, height: 14, borderRadius: 5),
+                  SizedBox(height: 6),
+                  SkeletonBox(width: 210, height: 14, borderRadius: 5),
+                  SizedBox(height: 14),
+                  Row(
+                    children: [
+                      SkeletonBox(width: 80, height: 12, borderRadius: 5),
+                      SizedBox(width: 12),
+                      SkeletonBox(width: 90, height: 12, borderRadius: 5),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
         ),
       ),
     );
