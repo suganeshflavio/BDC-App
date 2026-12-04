@@ -57,10 +57,137 @@ class ApiService {
   }
 
   List<Song>? _cachedSongs;
+  bool _songsCacheComplete = false;
+  int _songsLoadGeneration = 0;
+  Future<void>? _songsLoadInFlight;
   AboutUs? _cachedAboutUs;
 
   List<Song>? get cachedSongs => _cachedSongs;
   AboutUs? get cachedAboutUs => _cachedAboutUs;
+
+  Future<Map<String, dynamic>?> _getJsonWithAuthRetry(Uri uri) async {
+    var headers = await _buildHeaders();
+    var response = await _client.get(uri, headers: headers).timeout(_timeout);
+
+    if (response.statusCode == 401) {
+      await ensureDeviceAuth(forceRefresh: true);
+      headers = await _buildHeaders();
+      response = await _client.get(uri, headers: headers).timeout(_timeout);
+    }
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body);
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+    }
+    return null;
+  }
+
+  /// Fetches page 1 and, when `meta.total_pages > 1`, fetches all remaining pages
+  /// in bounded batches while deduplicating items by ID.
+  Future<_PaginatedFetchResult<T>?> _fetchAllPages<T>({
+    required Future<Map<String, dynamic>?> Function(int page) fetchPageJson,
+    required String listKey,
+    required T Function(Map<String, dynamic> json) fromJson,
+    required int Function(T item) getId,
+  }) async {
+    final firstData = await fetchPageJson(1);
+    if (firstData == null) return null;
+
+    final merged = <T>[];
+    final seenIds = <int>{};
+    void addItems(Map<String, dynamic> data) {
+      final list = (data[listKey] as List<dynamic>?) ?? [];
+      for (final raw in list) {
+        final item = fromJson(raw as Map<String, dynamic>);
+        final id = getId(item);
+        if (id == 0 || seenIds.add(id)) {
+          merged.add(item);
+        }
+      }
+    }
+
+    addItems(firstData);
+    final meta = firstData['meta'] as Map<String, dynamic>?;
+    final rawTotalPages = (meta?['total_pages'] as num?)?.toInt() ?? 1;
+    final totalPages = rawTotalPages < 1 ? 1 : rawTotalPages;
+
+    if (totalPages <= 1) {
+      return _PaginatedFetchResult<T>(items: merged, complete: true);
+    }
+
+    var allSucceeded = true;
+    const batchSize = 4;
+    for (var start = 2; start <= totalPages; start += batchSize) {
+      final end = (start + batchSize - 1).clamp(start, totalPages);
+      final pages = [for (var p = start; p <= end; p++) p];
+      final results = await Future.wait(
+        pages.map((p) async {
+          try {
+            return await fetchPageJson(p);
+          } catch (e) {
+            debugPrint('ApiService._fetchAllPages ($listKey page $p) error: $e');
+            return null;
+          }
+        }),
+      );
+
+      for (final pageData in results) {
+        if (pageData == null) {
+          allSucceeded = false;
+        } else {
+          addItems(pageData);
+        }
+      }
+    }
+
+    return _PaginatedFetchResult<T>(items: merged, complete: allSucceeded);
+  }
+
+  Future<void> _ensureMasterSongsLoaded({required bool forceRefresh}) async {
+    if (!forceRefresh && _cachedSongs != null && _songsCacheComplete) {
+      return;
+    }
+
+    if (!forceRefresh && _songsLoadInFlight != null) {
+      await _songsLoadInFlight;
+      return;
+    }
+
+    final generation = ++_songsLoadGeneration;
+    late final Future<void> loadFuture;
+    loadFuture = () async {
+      try {
+        final result = await _fetchAllPages<Song>(
+          fetchPageJson: (p) => _getJsonWithAuthRetry(
+            Uri.parse('$baseUrl${ApiConstants.songs}').replace(
+              queryParameters: {'page': p.toString()},
+            ),
+          ),
+          listKey: 'songs',
+          fromJson: Song.fromJson,
+          getId: (s) => s.id,
+        );
+
+        if (result != null && generation == _songsLoadGeneration) {
+          if (result.complete || _cachedSongs == null || !_songsCacheComplete) {
+            _cachedSongs = result.items;
+            _songsCacheComplete = result.complete;
+          }
+        }
+      } catch (e) {
+        debugPrint('ApiService.fetchSongs master load fallback: $e');
+      } finally {
+        if (identical(_songsLoadInFlight, loadFuture)) {
+          _songsLoadInFlight = null;
+        }
+      }
+    }();
+
+    _songsLoadInFlight = loadFuture;
+    await loadFuture;
+  }
 
   /// GET /songs?q=&page=
   Future<List<Song>> fetchSongs({
@@ -70,32 +197,8 @@ class ApiService {
   }) async {
     final favIds = StorageService.getFavoriteIds();
 
-    // 1. Refresh master cache if not loaded or forceRefresh is requested
-    if (_cachedSongs == null || forceRefresh) {
-      final uri = Uri.parse('$baseUrl${ApiConstants.songs}');
-      try {
-        var headers = await _buildHeaders();
-        var response = await _client.get(uri, headers: headers).timeout(
-          _timeout,
-        );
-
-        if (response.statusCode == 401) {
-          await ensureDeviceAuth(forceRefresh: true);
-          headers = await _buildHeaders();
-          response = await _client.get(uri, headers: headers).timeout(_timeout);
-        }
-
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          final list = (data['songs'] as List<dynamic>?) ?? [];
-          _cachedSongs = list.map((item) {
-            return Song.fromJson(item as Map<String, dynamic>);
-          }).toList();
-        }
-      } catch (e) {
-        debugPrint('ApiService.fetchSongs master load fallback: $e');
-      }
-    }
+    // 1. Refresh master cache if not loaded, incomplete, or forceRefresh is requested
+    await _ensureMasterSongsLoaded(forceRefresh: forceRefresh);
 
     // Source pool is cached songs
     final pool = _cachedSongs ?? [];
@@ -119,29 +222,38 @@ class ApiService {
     List<Song> serverMatches = [];
     if (digits.isEmpty) {
       try {
-        final uri = Uri.parse('$baseUrl${ApiConstants.songs}').replace(
-          queryParameters: {
-            'q': q,
-            'page': page.toString(),
-          },
-        );
-        var headers = await _buildHeaders();
-        var response = await _client.get(uri, headers: headers).timeout(
-          _timeout,
-        );
-
-        if (response.statusCode == 401) {
-          await ensureDeviceAuth(forceRefresh: true);
-          headers = await _buildHeaders();
-          response = await _client.get(uri, headers: headers).timeout(_timeout);
-        }
-
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body) as Map<String, dynamic>;
-          final list = (data['songs'] as List<dynamic>?) ?? [];
-          serverMatches = list
-              .map((item) => Song.fromJson(item as Map<String, dynamic>))
-              .toList();
+        if (page == 1) {
+          final result = await _fetchAllPages<Song>(
+            fetchPageJson: (p) => _getJsonWithAuthRetry(
+              Uri.parse('$baseUrl${ApiConstants.songs}').replace(
+                queryParameters: {
+                  'q': q,
+                  'page': p.toString(),
+                },
+              ),
+            ),
+            listKey: 'songs',
+            fromJson: Song.fromJson,
+            getId: (s) => s.id,
+          );
+          if (result != null) {
+            serverMatches = result.items;
+          }
+        } else {
+          final data = await _getJsonWithAuthRetry(
+            Uri.parse('$baseUrl${ApiConstants.songs}').replace(
+              queryParameters: {
+                'q': q,
+                'page': page.toString(),
+              },
+            ),
+          );
+          if (data != null) {
+            final list = (data['songs'] as List<dynamic>?) ?? [];
+            serverMatches = list
+                .map((item) => Song.fromJson(item as Map<String, dynamic>))
+                .toList();
+          }
         }
       } catch (e) {
         debugPrint('ApiService.fetchSongs server query note: $e');
@@ -279,28 +391,38 @@ class ApiService {
   /// GET /favorites?page=
   Future<List<Song>> fetchFavorites({int page = 1}) async {
     try {
-      var headers = await _buildHeaders();
-      final uri = Uri.parse('$baseUrl${ApiConstants.favorites}').replace(
-        queryParameters: {'page': page.toString()},
-      );
-      var response = await _client.get(uri, headers: headers).timeout(
-        _timeout,
-      );
-
-      if (response.statusCode == 401) {
-        await ensureDeviceAuth(forceRefresh: true);
-        headers = await _buildHeaders();
-        response = await _client.get(uri, headers: headers).timeout(_timeout);
-      }
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final list = (data['songs'] as List<dynamic>?) ?? [];
-        return list.map((item) {
-          final song = Song.fromJson(item as Map<String, dynamic>);
-          song.isFavorite = true;
-          return song;
-        }).toList();
+      if (page == 1) {
+        final result = await _fetchAllPages<Song>(
+          fetchPageJson: (p) => _getJsonWithAuthRetry(
+            Uri.parse('$baseUrl${ApiConstants.favorites}').replace(
+              queryParameters: {'page': p.toString()},
+            ),
+          ),
+          listKey: 'songs',
+          fromJson: (json) {
+            final song = Song.fromJson(json);
+            song.isFavorite = true;
+            return song;
+          },
+          getId: (s) => s.id,
+        );
+        if (result != null) {
+          return result.items;
+        }
+      } else {
+        final data = await _getJsonWithAuthRetry(
+          Uri.parse('$baseUrl${ApiConstants.favorites}').replace(
+            queryParameters: {'page': page.toString()},
+          ),
+        );
+        if (data != null) {
+          final list = (data['songs'] as List<dynamic>?) ?? [];
+          return list.map((item) {
+            final song = Song.fromJson(item as Map<String, dynamic>);
+            song.isFavorite = true;
+            return song;
+          }).toList();
+        }
       }
     } catch (e) {
       debugPrint('ApiService.fetchFavorites fallback: $e');
@@ -327,29 +449,39 @@ class ApiService {
 
   /// GET /notifications?page=
   Future<Map<String, dynamic>> fetchNotifications({int page = 1}) async {
-    final uri = Uri.parse('$baseUrl${ApiConstants.notifications}').replace(
-      queryParameters: {'page': page.toString()},
-    );
-
     try {
-      var headers = await _buildHeaders();
-      var response = await _client.get(uri, headers: headers).timeout(
-        _timeout,
-      );
-
-      if (response.statusCode == 401) {
-        await ensureDeviceAuth(forceRefresh: true);
-        headers = await _buildHeaders();
-        response = await _client.get(uri, headers: headers).timeout(_timeout);
+      _PaginatedFetchResult<NotificationItem>? result;
+      if (page == 1) {
+        result = await _fetchAllPages<NotificationItem>(
+          fetchPageJson: (p) => _getJsonWithAuthRetry(
+            Uri.parse('$baseUrl${ApiConstants.notifications}').replace(
+              queryParameters: {'page': p.toString()},
+            ),
+          ),
+          listKey: 'notifications',
+          fromJson: NotificationItem.fromJson,
+          getId: (n) => n.id,
+        );
+      } else {
+        final data = await _getJsonWithAuthRetry(
+          Uri.parse('$baseUrl${ApiConstants.notifications}').replace(
+            queryParameters: {'page': page.toString()},
+          ),
+        );
+        if (data != null) {
+          final list = (data['notifications'] as List<dynamic>?) ?? [];
+          result = _PaginatedFetchResult<NotificationItem>(
+            items: list
+                .map((item) => NotificationItem.fromJson(item as Map<String, dynamic>))
+                .toList(),
+            complete: true,
+          );
+        }
       }
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
-        final list = (data['notifications'] as List<dynamic>?) ?? [];
+      if (result != null) {
         final readIds = StorageService.getReadNotificationIds();
-
-        final parsedList = list.map((item) {
-          final notif = NotificationItem.fromJson(item as Map<String, dynamic>);
+        final parsedList = result.items.map((notif) {
           if (readIds.contains(notif.id)) {
             notif.isRead = true;
           }
@@ -868,4 +1000,14 @@ class ApiService {
       );
     }
   }
+}
+
+class _PaginatedFetchResult<T> {
+  final List<T> items;
+  final bool complete;
+
+  const _PaginatedFetchResult({
+    required this.items,
+    required this.complete,
+  });
 }

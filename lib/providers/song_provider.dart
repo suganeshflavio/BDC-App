@@ -10,6 +10,7 @@ class SongProvider extends ChangeNotifier {
   String _searchQuery = '';
   String? _errorMessage;
   final Set<int> _togglingFavoriteIds = {};
+  int _loadRequestId = 0;
 
   SongProvider({ApiService? apiService})
       : _apiService = apiService ?? ApiService();
@@ -21,21 +22,29 @@ class SongProvider extends ChangeNotifier {
   bool isFavoriteLoading(int songId) => _togglingFavoriteIds.contains(songId);
 
   Future<void> loadSongs({String? query, bool forceRefresh = false}) async {
+    final requestId = ++_loadRequestId;
     _isLoading = true;
     _searchQuery = query ?? '';
     _errorMessage = null;
     notifyListeners();
 
     try {
-      _songs = await _apiService.fetchSongs(
+      final results = await _apiService.fetchSongs(
         query: query,
         forceRefresh: forceRefresh,
       );
+      if (requestId == _loadRequestId) {
+        _songs = results;
+      }
     } catch (e) {
-      _errorMessage = 'Failed to load songs: $e';
+      if (requestId == _loadRequestId) {
+        _errorMessage = 'Failed to load songs: $e';
+      }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (requestId == _loadRequestId) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 

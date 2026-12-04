@@ -644,4 +644,166 @@ void main() {
       expect(favoriteProvider.isFavoriteLoading(10), isFalse);
     });
   });
+
+  group('Multi-page Pagination & Complete Catalog Tests', () {
+    test('fetchSongs loads all pages when meta.total_pages > 1 and fills number gaps', () async {
+      final requestedPages = <String?>[];
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/songs')) {
+          final page = request.url.queryParameters['page'] ?? '1';
+          requestedPages.add(page);
+          if (page == '1') {
+            return http.Response(
+              jsonEncode({
+                'songs': [
+                  {'id': 22, 'song_number': 22, 'title': 'Song 22', 'title_thanglish': 'Song 22'},
+                  {'id': 34, 'song_number': 34, 'title': 'Song 34', 'title_thanglish': 'Song 34'},
+                  {'id': 41, 'song_number': 41, 'title': 'Song 41', 'title_thanglish': 'Song 41'},
+                  {'id': 74, 'song_number': 74, 'title': 'Song 74', 'title_thanglish': 'Song 74'},
+                ],
+                'meta': {'current_page': 1, 'total_pages': 2, 'total_count': 7},
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (page == '2') {
+            return http.Response(
+              jsonEncode({
+                'songs': [
+                  {'id': 23, 'song_number': 23, 'title': 'Song 23', 'title_thanglish': 'Song 23'},
+                  {'id': 42, 'song_number': 42, 'title': 'Song 42', 'title_thanglish': 'Song 42'},
+                  {'id': 73, 'song_number': 73, 'title': 'Song 73', 'title_thanglish': 'Song 73'},
+                  // Duplicate id to verify deduplication
+                  {'id': 34, 'song_number': 34, 'title': 'Song 34', 'title_thanglish': 'Song 34'},
+                ],
+                'meta': {'current_page': 2, 'total_pages': 2, 'total_count': 7},
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+        }
+        return http.Response('{"error":"not found"}', 404);
+      });
+
+      await StorageService.saveAuthToken('test-token');
+      final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+
+      final songs = await apiService.fetchSongs();
+      expect(requestedPages, ['1', '2']);
+      expect(songs.map((s) => s.songNumber).toList(), [22, 23, 34, 41, 42, 73, 74]);
+
+      // Subsequent search for song #23 hits complete cache without missing page 2 songs
+      final match23 = await apiService.fetchSongs(query: '23');
+      expect(match23.length, 1);
+      expect(match23.first.songNumber, 23);
+    });
+
+    test('fetchSongs retries incomplete cache when a subsequent page fails initially', () async {
+      int page2Attempts = 0;
+      final mockClient = MockClient((request) async {
+        if (request.url.path.endsWith('/songs')) {
+          final page = request.url.queryParameters['page'] ?? '1';
+          if (page == '1') {
+            return http.Response(
+              jsonEncode({
+                'songs': [
+                  {'id': 22, 'song_number': 22, 'title': 'Song 22', 'title_thanglish': 'Song 22'},
+                ],
+                'meta': {'current_page': 1, 'total_pages': 2, 'total_count': 2},
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+          if (page == '2') {
+            page2Attempts++;
+            if (page2Attempts == 1) {
+              return http.Response('{"error":"temporary"}', 500);
+            }
+            return http.Response(
+              jsonEncode({
+                'songs': [
+                  {'id': 23, 'song_number': 23, 'title': 'Song 23', 'title_thanglish': 'Song 23'},
+                ],
+                'meta': {'current_page': 2, 'total_pages': 2, 'total_count': 2},
+              }),
+              200,
+              headers: {'content-type': 'application/json'},
+            );
+          }
+        }
+        return http.Response('{"error":"not found"}', 404);
+      });
+
+      await StorageService.saveAuthToken('test-token');
+      final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+
+      final partial = await apiService.fetchSongs();
+      expect(partial.map((s) => s.songNumber).toList(), [22]);
+
+      // Second call (even without forceRefresh) retries because page 2 previously failed
+      final recovered = await apiService.fetchSongs();
+      expect(recovered.map((s) => s.songNumber).toList(), [22, 23]);
+    });
+
+    test('fetchFavorites and fetchNotifications paginate across all pages', () async {
+      final mockClient = MockClient((request) async {
+        final page = request.url.queryParameters['page'] ?? '1';
+        if (request.url.path.endsWith('/favorites')) {
+          return http.Response(
+            jsonEncode({
+              'songs': [
+                page == '1'
+                    ? {'id': 1, 'song_number': 1, 'title': 'Fav 1', 'title_thanglish': 'Fav 1'}
+                    : {'id': 51, 'song_number': 51, 'title': 'Fav 51', 'title_thanglish': 'Fav 51'},
+              ],
+              'meta': {'current_page': int.parse(page), 'total_pages': 2, 'total_count': 2},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path.endsWith('/notifications')) {
+          return http.Response(
+            jsonEncode({
+              'notifications': [
+                page == '1'
+                    ? {
+                        'id': 10,
+                        'title': 'Alert 1',
+                        'preacher_name': 'Pastor A',
+                        'scripture_text': 'Ps 23',
+                        'notification_date': '2026-12-01',
+                      }
+                    : {
+                        'id': 60,
+                        'title': 'Alert 2',
+                        'preacher_name': 'Pastor B',
+                        'scripture_text': 'Jn 3:16',
+                        'notification_date': '2026-12-02',
+                      },
+              ],
+              'meta': {'current_page': int.parse(page), 'total_pages': 2, 'total_count': 2},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('{"error":"not found"}', 404);
+      });
+
+      await StorageService.saveAuthToken('test-token');
+      final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+
+      final favs = await apiService.fetchFavorites();
+      expect(favs.map((s) => s.id).toList(), [1, 51]);
+
+      final notifsRes = await apiService.fetchNotifications();
+      final notifs = notifsRes['notifications'] as List;
+      expect(notifs.length, 2);
+      expect(notifsRes['unread_count'], 2);
+    });
+  });
 }

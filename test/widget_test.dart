@@ -24,6 +24,7 @@ import 'package:chruch_coir/providers/feedback_provider.dart';
 import 'package:chruch_coir/providers/settings_provider.dart';
 import 'package:chruch_coir/providers/song_provider.dart';
 import 'package:chruch_coir/providers/favorite_provider.dart';
+import 'package:chruch_coir/screens/home/all_songs_screen.dart';
 import 'dart:async';
 
 void main() {
@@ -427,5 +428,64 @@ void main() {
 
     expect(find.text('Acceptance of Terms'), findsOneWidget);
     expect(find.text('Permitted Use & Community Conduct'), findsOneWidget);
+  });
+
+  testWidgets('AllSongsScreen displays all songs across paginated API responses and accurate total count',
+      (WidgetTester tester) async {
+    await StorageService.saveAuthToken('test-token');
+    final mockClient = MockClient((request) async {
+      if (request.url.path.endsWith('/songs')) {
+        final page = request.url.queryParameters['page'] ?? '1';
+        if (page == '1') {
+          return http.Response(
+            jsonEncode({
+              'songs': [
+                {'id': 22, 'song_number': 22, 'title': 'Tamil Song 22', 'title_thanglish': 'Song 22'},
+                {'id': 34, 'song_number': 34, 'title': 'Tamil Song 34', 'title_thanglish': 'Song 34'},
+                {'id': 41, 'song_number': 41, 'title': 'Tamil Song 41', 'title_thanglish': 'Song 41'},
+                {'id': 74, 'song_number': 74, 'title': 'Tamil Song 74', 'title_thanglish': 'Song 74'},
+              ],
+              'meta': {'current_page': 1, 'total_pages': 2, 'total_count': 6},
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'songs': [
+              {'id': 23, 'song_number': 23, 'title': 'Tamil Song 23', 'title_thanglish': 'Song 23'},
+              {'id': 42, 'song_number': 42, 'title': 'Tamil Song 42', 'title_thanglish': 'Song 42'},
+            ],
+            'meta': {'current_page': 2, 'total_pages': 2, 'total_count': 6},
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }
+      return http.Response('{}', 200);
+    });
+
+    final apiService = ApiService(baseUrl: 'https://test.api/v1', client: mockClient);
+    final songProvider = SongProvider(apiService: apiService);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AllSongsScreen(
+          songProvider: songProvider,
+          favoriteProvider: FavoriteProvider(apiService: apiService),
+          settingsProvider: SettingsProvider(),
+          showBackButton: false,
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('6 பாடல்கள்'), findsOneWidget);
+    expect(find.text('Tamil Song 22'), findsOneWidget);
+    expect(find.text('Tamil Song 23'), findsOneWidget);
+    expect(find.text('Tamil Song 34'), findsOneWidget);
+    expect(find.text('Tamil Song 42'), findsOneWidget);
   });
 }
