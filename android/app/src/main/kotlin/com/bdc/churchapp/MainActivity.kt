@@ -1,4 +1,4 @@
-package com.example.chruch_coir
+package com.bdc.churchapp
 
 import io.flutter.embedding.android.FlutterActivity
 
